@@ -40,6 +40,12 @@ public sealed class AdminTourPagesController(ITourPageService pages) : Controlle
             ModelState.AddModelError("sections", "Bölüm bilgileri eksik olamaz.");
         else
         {
+            // An empty map link means "no link": the editor sends "" for a map that only has pins.
+            request = request with
+            {
+                Sections = request.Sections.Select(section => section.MapUrl is not null && string.IsNullOrWhiteSpace(section.MapUrl)
+                    ? section with { MapUrl = null } : section).ToArray(),
+            };
             if (request.Sections.Select(section => section.Id).Distinct(StringComparer.Ordinal).Count() != request.Sections.Count)
                 ModelState.AddModelError("sections", "Bölüm kimlikleri benzersiz olmalıdır.");
             foreach (var section in request.Sections)

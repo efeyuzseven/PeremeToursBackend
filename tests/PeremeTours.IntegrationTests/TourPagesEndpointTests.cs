@@ -236,6 +236,38 @@ public sealed class TourPagesEndpointTests : IClassFixture<WebApplicationFactory
         Assert.Null(points[1].NameEn);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task AnEmptyMapLinkCountsAsNoLinkSoAMapWithOnlyPinsIsSaved(string emptyLink)
+    {
+        var document = Document() with
+        {
+            Sections = [new("meeting-point", "map", "white", true, [], new("Buluşma noktası", null, []), new("Meeting point", null, []), emptyLink,
+                [new(41.035393, 28.993719, "Pereme Tours", null, null, null)])],
+        };
+        using var request = new HttpRequestMessage(HttpMethod.Put, "/api/v1/admin/tour-pages/sunset") { Content = JsonContent.Create(document) };
+        request.Headers.Add("X-Test-Role", "Admin");
+        using var response = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var section = Assert.Single((await response.Content.ReadFromJsonAsync<TourPageItem>())!.Document.Sections);
+        Assert.Null(section.MapUrl);
+        Assert.Single(section.MapPoints!);
+
+        // Still refused: an empty link with no pins, and an empty link on a section that is not a map.
+        foreach (var invalid in new[]
+        {
+            document with { Sections = [document.Sections[0] with { MapPoints = [] }] },
+            document with { Sections = [document.Sections[0] with { Type = "text", Id = "experience" }] },
+        })
+        {
+            using var bad = new HttpRequestMessage(HttpMethod.Put, "/api/v1/admin/tour-pages/sunset") { Content = JsonContent.Create(invalid) };
+            bad.Headers.Add("X-Test-Role", "Admin");
+            using var refused = await _client.SendAsync(bad);
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        }
+    }
+
     private static JsonObject Point(double latitude, double longitude, string? name) =>
         new() { ["latitude"] = latitude, ["longitude"] = longitude, ["nameTr"] = name };
 
