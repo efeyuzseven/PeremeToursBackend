@@ -38,7 +38,9 @@ internal sealed class TourContentService(
                 index
             ))
             .Where(item => item is not null)
-            .Select(item => item! with { Slug = slugs.GetValueOrDefault(item.ExternalTourId) })
+            .Select(item => slugs.GetValueOrDefault(item!.ExternalTourId) is { } addresses
+                ? item with { Slug = addresses.Slug, SlugEn = addresses.SlugEn }
+                : item)
             .OrderBy(item => item.SortOrder)
             .ThenBy(item => item.ExternalTourId)
             .ToList();

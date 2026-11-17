@@ -83,6 +83,13 @@ public sealed class TourPagesEndpointTests : IClassFixture<WebApplicationFactory
         Assert.Equal("tour-41", (await onKeyRoute.Content.ReadFromJsonAsync<TourPageItem>())!.Key);
         using var unknown = await _client.GetAsync("/api/v1/tour-pages/by-address/olmayan-adres");
         Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        // English addresses are asked for with language=en and are not found among the Turkish ones.
+        using var english = await _client.GetAsync("/api/v1/tour-pages/by-address/sunset-cruise?language=en");
+        Assert.Equal("tour-41", (await english.Content.ReadFromJsonAsync<TourPageItem>())!.Key);
+        using var wrongLanguage = await _client.GetAsync("/api/v1/tour-pages/by-address/sunset-cruise");
+        Assert.Equal(HttpStatusCode.NotFound, wrongLanguage.StatusCode);
+        using var turkishAsEnglish = await _client.GetAsync("/api/v1/tour-pages/by-address/gun-batimi-turu?language=en");
+        Assert.Equal(HttpStatusCode.NotFound, turkishAsEnglish.StatusCode);
         using var request = new HttpRequestMessage(HttpMethod.Put, "/api/v1/admin/tour-pages/sunset") { Content = JsonContent.Create(Document() with { Slug = "dolu-adres" }) };
         request.Headers.Add("X-Test-Role", "Admin");
         using var taken = await _client.SendAsync(request);
@@ -110,6 +117,8 @@ public sealed class TourPagesEndpointTests : IClassFixture<WebApplicationFactory
     [InlineData("long-details")]
     [InlineData("slide-javascript")]
     [InlineData("slug-digits")]
+    [InlineData("slug-en-digits")]
+    [InlineData("slug-en-format")]
     [InlineData("slug-format")]
     [InlineData("too-many-slides")]
     [InlineData("map-without-url")]
@@ -135,6 +144,8 @@ public sealed class TourPagesEndpointTests : IClassFixture<WebApplicationFactory
             case "protocol-relative": node["heroImageUrl"] = "//untrusted.example/image.png"; break;
             case "slide-javascript": node["heroSlideUrls"] = new JsonArray("javascript:alert(1)"); break;
             case "slug-digits": node["slug"] = "2026"; break;
+            case "slug-en-digits": node["slugEn"] = "2026"; break;
+            case "slug-en-format": node["slugEn"] = "Sunset Cruise"; break;
             case "slug-format": node["slug"] = "Gün Batımı/../x"; break;
             case "too-many-slides": node["heroSlideUrls"] = new JsonArray(Enumerable.Range(0, 9).Select(_ => JsonValue.Create("/assets/test.webp")).ToArray()); break;
             case "duplicate": node["sections"]!.AsArray().Add(node["sections"]![0]!.DeepClone()); break;
@@ -303,8 +314,9 @@ public sealed class TourPagesEndpointTests : IClassFixture<WebApplicationFactory
             => Task.FromResult<IReadOnlyList<TourPageItem>>([Item()]);
         public Task<TourPageItem?> GetAsync(string key, bool includeHidden, CancellationToken cancellationToken)
             => Task.FromResult<TourPageItem?>(key == "sunset" ? Item() : null);
-        public Task<TourPageItem?> GetBySlugAsync(string slug, CancellationToken cancellationToken)
-            => Task.FromResult<TourPageItem?>(slug is "gun-batimi-turu" or "sunset" ? Item() with { Key = "tour-41", ExternalTourId = 41 } : null);
+        public Task<TourPageItem?> GetBySlugAsync(string slug, bool english, CancellationToken cancellationToken)
+            => Task.FromResult<TourPageItem?>((english ? slug is "sunset-cruise" : slug is "gun-batimi-turu" or "sunset")
+                ? Item() with { Key = "tour-41", ExternalTourId = 41 } : null);
         public Task<TourPageItem?> UpdateAsync(string key, TourPageDocument document, CancellationToken cancellationToken)
             => document.Slug == "dolu-adres" ? throw new TourPageSlugConflictException() : Task.FromResult<TourPageItem?>(Item() with { Document = document });
         public Task<TourPageImageResult?> UploadImageAsync(string key, Stream content, string contentType, CancellationToken cancellationToken)

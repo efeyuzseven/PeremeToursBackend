@@ -11,8 +11,11 @@ public sealed record TourPageDocument(
     [Required, MaxLength(8)] IReadOnlyList<TourPageSection> Sections,
     // Extra hero images shown after HeroImageUrl; with at least one, the site turns the hero into a slider.
     [MaxLength(8)] IReadOnlyList<string>? HeroSlideUrls = null,
-    // Tour detail pages only: the readable address (pereme.com.tr/tur/{slug}). Null or empty keeps the tour number.
-    [StringLength(120), RegularExpression("^[a-z0-9]+(-[a-z0-9]+)*$")] string? Slug = null
+    // Tour detail pages only: the readable Turkish address (pereme.com.tr/tur/{slug}). Null or empty keeps the tour number.
+    [StringLength(120), RegularExpression("^[a-z0-9]+(-[a-z0-9]+)*$")] string? Slug = null,
+    // Tour detail pages only: the English address (pereme.com.tr/en/tour/{slugEn}). Null or empty means the page has
+    // no English address of its own and both languages are shown at the Turkish one.
+    [StringLength(120), RegularExpression("^[a-z0-9]+(-[a-z0-9]+)*$")] string? SlugEn = null
 );
 
 public sealed record TourPageLanguageContent(
@@ -78,8 +81,8 @@ public interface ITourPageService
 {
     Task<IReadOnlyList<TourPageItem>> ListAdminAsync(CancellationToken cancellationToken);
     Task<TourPageItem?> GetAsync(string key, bool includeHidden, CancellationToken cancellationToken);
-    // The published tour detail page reached by its readable address, or null.
-    Task<TourPageItem?> GetBySlugAsync(string slug, CancellationToken cancellationToken);
+    // The published tour detail page reached by its readable address in that language, or null.
+    Task<TourPageItem?> GetBySlugAsync(string slug, bool english, CancellationToken cancellationToken);
     Task<TourPageItem?> UpdateAsync(string key, TourPageDocument document, CancellationToken cancellationToken);
     Task<TourPageImageResult?> UploadImageAsync(string key, Stream content, string contentType, CancellationToken cancellationToken);
     Task<TourImageFile?> GetImageAsync(string key, Guid imageId, CancellationToken cancellationToken);

@@ -17,7 +17,9 @@ public sealed record PublicTourItem(
     // Extra card images after ImageUrl; with at least one, the site lets visitors flip through them on the tour card.
     IReadOnlyList<string>? GalleryImageUrls = null,
     // Readable address of the tour's detail page (pereme.com.tr/tur/{Slug}); null means /tur/{ExternalTourId}.
-    string? Slug = null
+    string? Slug = null,
+    // English address of the detail page (pereme.com.tr/en/tour/{SlugEn}); null when it has none.
+    string? SlugEn = null
 );
 
 public sealed record AdminTourContentItem(

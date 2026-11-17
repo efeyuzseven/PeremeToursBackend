@@ -42,9 +42,9 @@ internal sealed class TourPageService(PeremeToursDbContext db, ITourContentServi
             tour.TitleTr ?? tour.Name, tour.TitleEn ?? tour.Name, tour.DescriptionTr, tour.DescriptionEn), saved);
     }
 
-    public async Task<TourPageItem?> GetBySlugAsync(string slug, CancellationToken cancellationToken)
+    public async Task<TourPageItem?> GetBySlugAsync(string slug, bool english, CancellationToken cancellationToken)
     {
-        if (!IsSlug(slug) || await TourPageSlugs.FindKeyAsync(db, slug, cancellationToken) is not { } key) return null;
+        if (!IsSlug(slug) || await TourPageSlugs.FindKeyAsync(db, slug, english, cancellationToken) is not { } key) return null;
         return await GetAsync(key, false, cancellationToken);
     }
 
@@ -52,10 +52,14 @@ internal sealed class TourPageService(PeremeToursDbContext db, ITourContentServi
     {
         if (await GetAsync(key, true, cancellationToken) is not { } item) return null;
         // Only tour detail pages have an address of their own; service pages keep their fixed /turlar/... address.
+        // Turkish and English addresses live under different paths, so each only has to be unique within its language.
         var slug = item.ExternalTourId is null || string.IsNullOrWhiteSpace(document.Slug) ? null : document.Slug.Trim();
-        if (slug is not null && await TourPageSlugs.FindKeyAsync(db, slug, cancellationToken) is { } owner && owner != item.Key)
+        var slugEn = item.ExternalTourId is null || string.IsNullOrWhiteSpace(document.SlugEn) ? null : document.SlugEn.Trim();
+        if (slug is not null && await TourPageSlugs.FindKeyAsync(db, slug, false, cancellationToken) is { } owner && owner != item.Key)
             throw new TourPageSlugConflictException();
-        document = document with { Slug = slug };
+        if (slugEn is not null && await TourPageSlugs.FindKeyAsync(db, slugEn, true, cancellationToken) is { } ownerEn && ownerEn != item.Key)
+            throw new TourPageSlugConflictException();
+        document = document with { Slug = slug, SlugEn = slugEn };
         var page = await GetOrCreateAsync(item, cancellationToken);
         page.ContentJson = JsonSerializer.Serialize(document, JsonOptions);
         page.UpdatedAtUtc = DateTimeOffset.UtcNow;

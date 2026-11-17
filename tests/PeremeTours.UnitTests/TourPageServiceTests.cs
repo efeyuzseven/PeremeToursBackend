@@ -74,12 +74,12 @@ public sealed class TourPageServiceTests : IDisposable
         var page = (await _service.GetAsync("tour-41", true, CancellationToken.None))!;
         Assert.Null(page.Document.Slug);
         await _service.UpdateAsync("tour-41", page.Document with { Slug = "gun-batimi-turu" }, CancellationToken.None);
-        var found = await _service.GetBySlugAsync("gun-batimi-turu", CancellationToken.None);
+        var found = await _service.GetBySlugAsync("gun-batimi-turu", false, CancellationToken.None);
         Assert.Equal("tour-41", found!.Key);
         Assert.Equal("gun-batimi-turu", found.Document.Slug);
-        Assert.Null(await _service.GetBySlugAsync("gun-batimi", CancellationToken.None));
-        Assert.Null(await _service.GetBySlugAsync("Gun-Batimi-Turu", CancellationToken.None));
-        Assert.Null(await _service.GetBySlugAsync("x\"y", CancellationToken.None));
+        Assert.Null(await _service.GetBySlugAsync("gun-batimi", false, CancellationToken.None));
+        Assert.Null(await _service.GetBySlugAsync("Gun-Batimi-Turu", false, CancellationToken.None));
+        Assert.Null(await _service.GetBySlugAsync("x\"y", false, CancellationToken.None));
 
         // Another tour cannot take the address; the page that has it can be saved again with it.
         var other = (await _service.GetAsync("tour-42", true, CancellationToken.None))!;
@@ -89,14 +89,40 @@ public sealed class TourPageServiceTests : IDisposable
 
         // A hidden tour stays unreachable by its address, and service pages never get one.
         await _service.UpdateAsync("tour-42", other.Document with { Slug = "gizli-tur" }, CancellationToken.None);
-        Assert.Null(await _service.GetBySlugAsync("gizli-tur", CancellationToken.None));
+        Assert.Null(await _service.GetBySlugAsync("gizli-tur", false, CancellationToken.None));
         var service = (await _service.GetAsync("sunset", true, CancellationToken.None))!;
         Assert.Null((await _service.UpdateAsync("sunset", service.Document with { Slug = "ozel-adres" }, CancellationToken.None))!.Document.Slug);
-        Assert.Null(await _service.GetBySlugAsync("ozel-adres", CancellationToken.None));
+        Assert.Null(await _service.GetBySlugAsync("ozel-adres", false, CancellationToken.None));
 
         // Clearing the address goes back to the tour number.
         Assert.Null((await _service.UpdateAsync("tour-41", page.Document with { Slug = " " }, CancellationToken.None))!.Document.Slug);
-        Assert.Null(await _service.GetBySlugAsync("gun-batimi-turu", CancellationToken.None));
+        Assert.Null(await _service.GetBySlugAsync("gun-batimi-turu", false, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task TurkishAndEnglishAddressesAreSeparateAndEachUniqueWithinItsLanguage()
+    {
+        var page = (await _service.GetAsync("tour-41", true, CancellationToken.None))!;
+        await _service.UpdateAsync("tour-41", page.Document with { Slug = "gun-batimi-turu", SlugEn = "sunset-cruise" }, CancellationToken.None);
+        Assert.Equal("tour-41", (await _service.GetBySlugAsync("sunset-cruise", true, CancellationToken.None))!.Key);
+        Assert.Equal("tour-41", (await _service.GetBySlugAsync("gun-batimi-turu", false, CancellationToken.None))!.Key);
+        // An address is only found in its own language.
+        Assert.Null(await _service.GetBySlugAsync("sunset-cruise", false, CancellationToken.None));
+        Assert.Null(await _service.GetBySlugAsync("gun-batimi-turu", true, CancellationToken.None));
+
+        // Another tour may reuse a word across languages, but not within the same language.
+        var other = (await _service.GetAsync("tour-42", true, CancellationToken.None))!;
+        await _service.UpdateAsync("tour-42", other.Document with { Slug = "sunset-cruise", SlugEn = "gun-batimi-turu" }, CancellationToken.None);
+        await Assert.ThrowsAsync<TourPageSlugConflictException>(() =>
+            _service.UpdateAsync("tour-42", other.Document with { SlugEn = "sunset-cruise" }, CancellationToken.None));
+
+        // Service pages never get an English address, and clearing it removes the address.
+        var service = (await _service.GetAsync("sunset", true, CancellationToken.None))!;
+        Assert.Null((await _service.UpdateAsync("sunset", service.Document with { SlugEn = "special" }, CancellationToken.None))!.Document.SlugEn);
+        var cleared = await _service.UpdateAsync("tour-41", page.Document with { Slug = "gun-batimi-turu", SlugEn = "" }, CancellationToken.None);
+        Assert.Null(cleared!.Document.SlugEn);
+        Assert.Null(await _service.GetBySlugAsync("sunset-cruise", true, CancellationToken.None));
+        Assert.Equal("tour-41", (await _service.GetBySlugAsync("gun-batimi-turu", false, CancellationToken.None))!.Key);
     }
 
     [Theory]

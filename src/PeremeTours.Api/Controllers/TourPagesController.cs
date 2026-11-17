@@ -14,13 +14,14 @@ public sealed class TourPagesController(ITourPageService pages) : ControllerBase
     // page's readable address, which is how site versions before the by-address route asked for it.
     [HttpGet("{key}")]
     public Task<ActionResult<TourPageItem>> Get(string key, CancellationToken cancellationToken)
-        => Published(async () => await pages.GetAsync(key, false, cancellationToken) ?? await pages.GetBySlugAsync(key, cancellationToken));
+        => Published(async () => await pages.GetAsync(key, false, cancellationToken) ?? await pages.GetBySlugAsync(key, false, cancellationToken));
 
     // A tour detail page by its readable address (pereme.com.tr/tur/{slug}). Kept apart from the keys above because an
     // address may spell the same as a service page's key ("sunset", "daytime") and must still open the tour page.
+    // language=en looks the address up among the English ones (pereme.com.tr/en/tour/{slug}).
     [HttpGet("by-address/{slug}")]
-    public Task<ActionResult<TourPageItem>> GetByAddress(string slug, CancellationToken cancellationToken)
-        => Published(() => pages.GetBySlugAsync(slug, cancellationToken));
+    public Task<ActionResult<TourPageItem>> GetByAddress(string slug, [FromQuery] string? language, CancellationToken cancellationToken)
+        => Published(() => pages.GetBySlugAsync(slug, string.Equals(language, "en", StringComparison.OrdinalIgnoreCase), cancellationToken));
 
     private async Task<ActionResult<TourPageItem>> Published(Func<Task<TourPageItem?>> find)
     {

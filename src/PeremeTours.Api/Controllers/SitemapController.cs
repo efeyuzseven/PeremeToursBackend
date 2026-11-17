@@ -29,8 +29,14 @@ public sealed class SitemapController(IContentPageService pages, ITourContentSer
         var urls = StaticPaths.Select(path => SitemapUrl(baseUrl + path)).ToList();
         try
         {
-            urls.AddRange((await tours.ListPublicAsync(cancellationToken))
-                .Select(tour => SitemapUrl($"{baseUrl}/tur/{tour.Slug ?? tour.ExternalTourId.ToString(CultureInfo.InvariantCulture)}")));
+            foreach (var tour in await tours.ListPublicAsync(cancellationToken))
+            {
+                // A tour page with an English address is listed in both languages, each naming the other.
+                var tr = $"{baseUrl}/tur/{tour.Slug ?? tour.ExternalTourId.ToString(CultureInfo.InvariantCulture)}";
+                var en = tour.SlugEn is null ? null : $"{baseUrl}/en/tour/{tour.SlugEn}";
+                urls.Add(SitemapUrl(tr, null, tr, en));
+                if (en is not null) urls.Add(SitemapUrl(en, null, tr, en));
+            }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

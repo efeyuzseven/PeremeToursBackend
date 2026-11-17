@@ -72,7 +72,8 @@ public sealed class AdminTourPagesController(ITourPageService pages) : Controlle
         if ((request.HeroSlideUrls ?? []).Any(url => !IsImageUrl(url)))
             ModelState.AddModelError("heroSlideUrls", "Görsel bağlantısı geçersiz.");
         // /tur/{number} always means the tour with that number, so an address made only of digits would be ambiguous.
-        if (!string.IsNullOrEmpty(request.Slug) && request.Slug.All(char.IsAsciiDigit))
+        if (!string.IsNullOrEmpty(request.Slug) && request.Slug.All(char.IsAsciiDigit)
+            || !string.IsNullOrEmpty(request.SlugEn) && request.SlugEn.All(char.IsAsciiDigit))
             ModelState.AddModelError("slug", "Sayfa bağlantısı yalnızca rakamlardan oluşamaz.");
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
         try

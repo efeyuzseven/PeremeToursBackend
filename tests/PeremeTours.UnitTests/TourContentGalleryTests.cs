@@ -51,11 +51,13 @@ public sealed class TourContentGalleryTests : IDisposable
     {
         Assert.Null((await _service.ListPublicAsync(CancellationToken.None)).Single().Slug);
         _db.TourPages.AddRange(
-            new TourPage { Key = "tour-7", ContentJson = "{\"heroLayout\":\"cover\",\"slug\":\"gun-batimi-turu\"}", UpdatedAtUtc = DateTimeOffset.UtcNow },
+            new TourPage { Key = "tour-7", ContentJson = "{\"heroLayout\":\"cover\",\"slug\":\"gun-batimi-turu\",\"slugEn\":\"sunset-cruise\"}", UpdatedAtUtc = DateTimeOffset.UtcNow },
             new TourPage { Key = "tour-8", ContentJson = "{\"slug\":\"baska-tur\"}", UpdatedAtUtc = DateTimeOffset.UtcNow },
             new TourPage { Key = "sunset", ContentJson = "{\"slug\":null}", UpdatedAtUtc = DateTimeOffset.UtcNow });
         await _db.SaveChangesAsync();
-        Assert.Equal("gun-batimi-turu", (await _service.ListPublicAsync(CancellationToken.None)).Single().Slug);
+        var tour = (await _service.ListPublicAsync(CancellationToken.None)).Single();
+        Assert.Equal("gun-batimi-turu", tour.Slug);
+        Assert.Equal("sunset-cruise", tour.SlugEn);
     }
 
     private static UpdateTourContentCommand Command(IReadOnlyList<string>? gallery) =>
