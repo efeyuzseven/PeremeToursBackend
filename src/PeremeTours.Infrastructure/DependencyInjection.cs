@@ -7,6 +7,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using PeremeTours.Application.Authentication;
+using PeremeTours.Application.Chat;
 using PeremeTours.Application.Content;
 using PeremeTours.Application.Payments;
 using PeremeTours.Application.Tickets;
@@ -14,6 +15,7 @@ using PeremeTours.Application.Tours;
 using PeremeTours.Application.Users;
 using PeremeTours.Domain.Users;
 using PeremeTours.Infrastructure.Authentication;
+using PeremeTours.Infrastructure.Chat;
 using PeremeTours.Infrastructure.Content;
 using PeremeTours.Infrastructure.Email;
 using PeremeTours.Infrastructure.Persistence;
@@ -165,6 +167,13 @@ public static class DependencyInjection
         services.AddHttpClient<IGoogleReviewService, GoogleReviewService>(client =>
         {
             client.Timeout = TimeSpan.FromSeconds(10);
+            client.MaxResponseContentBufferSize = 512_000;
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.Configure<ChatAgentOptions>(configuration.GetSection(ChatAgentOptions.SectionName));
+        services.AddHttpClient<IChatAgentClient, ChatAgentClient>(client =>
+        {
+            // Starting a run and reading its state both answer quickly; the AI work itself runs in the background.
+            client.Timeout = TimeSpan.FromSeconds(20);
             client.MaxResponseContentBufferSize = 512_000;
         }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddScoped<ITourImageStorage, S3TourImageStorage>();

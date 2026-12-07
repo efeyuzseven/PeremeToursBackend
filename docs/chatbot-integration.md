@@ -174,10 +174,26 @@ ekran ilk uygun seçeneğe döner; müşteri seçimi orada değiştirebilir. Ba�
 yer ayırmaz; müşteriyi yolcu, iletişim ve ödeme adımlarına getirir. Bağlantı verilmeden önce
 seçilen seferin availability yanıtında bulunduğu kontrol edilmelidir.
 
-## Sonraki adım: sitedeki sohbet penceresi
+## Sitedeki sohbet penceresi
 
-Ajan hazır olduğunda Pereme sitesine Dentur'dakine benzer bir sohbet penceresi eklenecek.
-Ajan anahtarı tarayıcıya girmeyeceği için istekler Pereme backend'i üzerinden ajanın
-`/api/agent-run/query/{agentId}/async` uç noktasına iletilecek. Bunun için Pereme ajanının
-kimliği (agent ID) ve anahtarı (agent key) gerekir; anahtar güvenli bir kanaldan
-paylaşılmalıdır.
+Sitedeki Koçi penceresi ajana doğrudan bağlanmaz; ajan anahtarı tarayıcıya girmesin diye
+istekler Pereme backend'i üzerinden geçer (Dentur sitesindeki akışın aynısı):
+
+| Uç nokta | Ne yapar |
+| --- | --- |
+| `GET /chat/status` | `{ "enabled": true }`: ajan kimliği ve anahtarı tanımlıysa. Site, pencereyi yalnızca bu durumda gösterir. |
+| `POST /chat/query` | `{ "query", "sessionId" }` alır, ajanın `/api/agent-run/query/{agentId}/async` uç noktasında bir çalışma başlatır; `202` ile `executionId`, `status`, `sessionId`, `retryAfterSeconds` döner. |
+| `GET /chat/query/{executionId}` | Çalışmanın durumunu ajanın `/executions/{executionId}` uç noktasından okur: `queued`, `running`, `completed` (`answer` ile) veya `failed` (`errorCode` ile). |
+
+Pencere, cevap gelene kadar durumu `retryAfterSeconds` aralığıyla sorar (en fazla iki dakika);
+böylece hiçbir istek yapay zekâ çalışırken açık beklemez. Ajana `kb_search_enabled: false`,
+`memory_enabled: true`, `reasoning_enabled: true` gönderilir; aynı sekmedeki sorular aynı
+`session_id` ile gittiği için ajan konuşmayı hatırlar. Tarayıcıya yalnızca `answer` iletilir,
+ajanın kaynak ve araç ayrıntıları iletilmez.
+
+Sınırlar: soru en fazla 2.000 karakter; kaynak IP başına dakikada 10 soru ve 120 durum
+sorgusu; tarayıcıdan gelen isteklerde yalnızca sitenin kendi adresleri kabul edilir.
+
+Ayarlar (`ChatAgent` bölümü): `BaseUrl`, `AgentId` (`appsettings.json`) ve `AgentKey`.
+Anahtar repoya yazılmaz; canlıda `ChatAgent__AgentKey` ortam değişkeni olarak Secrets
+Manager'dan verilir. Anahtar boşsa `/chat/status` kapalı döner ve pencere sitede görünmez.
